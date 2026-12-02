@@ -1,0 +1,25 @@
+# 依赖与缓存
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 运行时数据库：由 schema.sql + seed.sql 自动生成，不入库
+data/*
+!data/.gitkeep
+*.db
+*.db-journal
+*.sqlite3
+
+# 编辑器与系统文件
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 本地日志与临时文件
+*.log
+*.tmp
