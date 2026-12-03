@@ -23,7 +23,7 @@
 
 ## 3. 技术栈
 
-- 后端：Python 3.8+（开发环境 3.13），仅使用标准库 `http.server`、`sqlite3`、`urllib`、`html`
+- 后端：Python 3.10+（开发与实测环境 3.13），仅使用标准库 `http.server`、`sqlite3`、`urllib`、`html`
 - 前端：服务端渲染的原生 HTML + 一份手写 CSS
 - 数据库：SQLite（单文件，零安装）
 - **无任何第三方依赖、无 CDN、无网络请求，离线可直接运行**，便于全组在不同机器上一键复现
