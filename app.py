@@ -347,6 +347,10 @@ class App(BaseHTTPRequestHandler):
     def do_GET(self):
         self._dispatch("GET")
 
+    # HEAD 复用 GET 的路由，仅在发送阶段省略响应体
+    def do_HEAD(self):
+        self._dispatch("GET")
+
     def do_POST(self):
         self._dispatch("POST")
 
@@ -358,8 +362,12 @@ class App(BaseHTTPRequestHandler):
         form: dict[str, str] = {}
         if method == "POST":
             length = _to_int(self.headers.get("Content-Length"), 0) or 0
-            raw = self.rfile.read(length).decode("utf-8") if length else ""
-            form = {k: v[0] for k, v in parse_qs(raw).items()}
+            try:
+                raw = self.rfile.read(length).decode("utf-8") if length else ""
+            except UnicodeDecodeError:
+                # 请求体不是合法 UTF-8：给出明确响应，避免直接断开连接
+                return self._html(views.error_page(400, "请求内容不是合法的 UTF-8 编码，请通过页面表单提交"), 400)
+            form = {k: v[0] for k, v in parse_qs(raw, keep_blank_values=True).items()}
 
         if path.startswith("/static/"):
             return self._serve_static(path)
@@ -411,17 +419,35 @@ class App(BaseHTTPRequestHandler):
             self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        if data:
+        if data and self.command != "HEAD":
             self.wfile.write(data)
 
     def log_message(self, fmt: str, *args) -> None:
         sys.stderr.write("  [%s] %s\n" % (self.log_date_time_string(), fmt % args))
 
 
+class Server(ThreadingHTTPServer):
+    """线程化 HTTP 服务。
+
+    daemon_threads：浏览器保持的长连接不会阻塞 Ctrl+C 退出；
+    allow_reuse_address：Unix 下避免重启时端口 TIME_WAIT 占用；
+    Windows 下 SO_REUSEADDR 反而允许重复绑定同一端口，必须关闭，
+    否则端口被占用时不会报错，而是两个进程同时监听，行为不可预期。
+    """
+
+    daemon_threads = True
+    allow_reuse_address = os.name != "nt"
+
+
 def main() -> None:
     port = _to_int(sys.argv[1], config.PORT) if len(sys.argv) > 1 else config.PORT
     is_new = db.init_db()
-    server = ThreadingHTTPServer((config.HOST, port), App)
+    try:
+        server = Server((config.HOST, port), App)
+    except OSError:
+        print(f"启动失败：{config.HOST}:{port} 无法监听，端口可能已被占用。")
+        print(f"请换一个端口重试，例如：python app.py {port + 1}")
+        sys.exit(1)
     print("=" * 56)
     print("  教学工作量管理系统")
     print(f"  数据库：{config.DB_PATH}" + ("（首次运行，已导入示例数据）" if is_new else ""))
